@@ -2,3 +2,5 @@ serverConfig.json
 .env
 extras/Payloads/*
 .venv/*
+__pycache__/
+*.pyc
