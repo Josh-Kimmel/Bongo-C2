@@ -12,12 +12,18 @@ def getUrl(path):
     return base + "/" + path.lstrip("/")
 
 def getReplyIDs(listener_name):
-    """Use /api/recent to find reply pastes by matching the RE: <name> title convention."""
+    """Use /api/recent to find command pastes by matching the RE: <name> title convention."""
+    return _getPidsByTitle("RE: " + listener_name)
+
+def getAckIDs(listener_name):
+    """Use /api/recent to find implant check-in/output pastes (ACK: <name> title convention)."""
+    return _getPidsByTitle("ACK: " + listener_name)
+
+def _getPidsByTitle(expected_title):
     url = getUrl("/api/recent")
     response = requests.get(url)
     response.raise_for_status()
     pastes = response.json()
-    expected_title = "RE: " + listener_name
     return [p["pid"] for p in pastes if p.get("title") == expected_title]
 
 def replyPost(content, title, reply_to_pid, expire=None):

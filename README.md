@@ -117,7 +117,7 @@ On launch, the splash screen appears; if the server is not initialized, you are 
 | 5 | Post file (upload file contents as a paste) |
 | 6 | Send commands (reply to a listener paste) |
 | 7 | Delete sessions (placeholder) |
-| 8 | View command queue (listener paste and replies) |
+| 8 | View command queue (ledger + implant reports) |
 | 9 | Generate payload |
 | 10 | Exit |
 
@@ -131,9 +131,19 @@ To put an implant on a machine that talks back through Stikked:
 2. **Generate a payload** — Use option **9** (*Generate payload*). Enter the listener ID (and any other prompts, such as poll interval). Bongo writes the generated script under **`extras/Payloads/`** (that folder is gitignored).
 3. **Run on the target** — Copy the generated file to the system you want to control and execute it there (Python, PowerShell, or Bash, depending on what you generated).
 
-To issue tasks, use option **6** (*Send commands*). Pick the same listener by ID. **Each line** you enter is treated as **one shell command** (blank line ends input). Bongo posts that text as a **reply** to the listener paste on Stikked. The payload **polls** Stikked every **N seconds** (the interval you set when generating it), looks for reply pastes titled like `RE: <listener name>`, and runs the body of each new reply. **Each reply paste is only executed once** (the implant remembers reply IDs it has already run). When you send commands, you can set an **expiration in minutes** so the command paste drops off Stikked after that time (**self-destruct** on the server side); the implant still runs it the first time it sees it, after at most one poll interval.
+To issue tasks, use option **6** (*Send commands*). Pick the same listener by ID. **Each line** you enter is treated as **one shell command** (blank line ends input). Bongo posts that text as a **reply** to the listener paste on Stikked, and **records the command paste ID in a local ledger** (`serverConfig.json`), so every issued command stays browsable even after it scrolls off Stikked or expires. When you send commands, you can set an **expiration in minutes** so the command paste drops off Stikked after that time (**self-destruct** on the server side); the implant still runs it the first time it sees it, after at most one poll interval.
 
-***
+### Implant check-ins and command output (ACK pastes)
+
+Generated implants never connect back to Bongo — everything flows through Stikked, in both directions:
+
+- **Check-in:** on startup (or first cron invocation), the implant posts host/user/OS info as a paste titled `ACK: <listener name>`, linked as a reply to the listener paste.
+- **Command output:** after running a command paste, the implant posts a paste titled `ACK: <listener name>` as a **reply to that command paste**, containing the executed commands, their output, and exit codes (the body starts with `CMD: <command paste id>`).
+- **Once-only execution:** the implant keeps a persistent on-disk record of executed paste IDs (e.g. `~/.bongo_seen_<listener>`), so restarting the implant no longer re-executes old commands.
+
+The implant only executes pastes titled `RE: <listener name>`; ACK pastes are never executed.
+
+Use option **8** (*View command queue*) to browse everything for one listener: the original listener paste, the **command ledger** (re-fetched from Stikked, or from the local ledger if the paste is gone), and **implant reports** — new `ACK:` pastes are fetched from Stikked and **cached into `serverConfig.json`**, so a full session history (check-ins + output) survives the recent-pastes window scrolling.***
 
 ## Project layout
 

@@ -82,13 +82,13 @@ def viewFiles():
 
 def viewListeners():
     listenersList = getListeners()
-    displayList(listenersList)
+    displayList(listenerDisplayList(listenersList))
     waitToContinue()
     clearScreen()
     
 def getCmdQueue():
     listenersList = getListeners()
-    displayList(listenersList)
+    displayList(listenerDisplayList(listenersList))
     selection = input("Select Listener by ID to view commands\n ID: ").strip()
 
     listener = getListenerById(selection)
@@ -100,35 +100,68 @@ def getCmdQueue():
 
     try:
         paste = getPostByID(selection)
-        print(f"\n[Original - {selection}]")
+        print(f"\n[Listener paste - {selection}]")
         print(paste.get("raw", ""))
     except Exception as e:
         print(f"Could not load original paste: {e}")
-        waitToContinue()
-        clearScreen()
-        return
+
+    # Commands issued to this listener, from the local ledger in serverConfig.json
+    replies = listener.get("replies", [])
+    if replies:
+        for entry in replies:
+            pid = entry.get("pid", "")
+            header = f"\n[Command - {pid}] (sent {entry.get('sent', '?')})"
+            try:
+                cmd_paste = getPostByID(pid)
+                print(header)
+                print(cmd_paste.get("raw", ""))
+            except Exception:
+                print(header)
+                if entry.get("command"):
+                    print(entry["command"])
+                    print("(paste no longer on Stikked; shown from local ledger)")
+                else:
+                    print("(paste no longer on Stikked and not in local ledger)")
+    else:
+        print("\n(No commands issued to this listener)")
+
+    # Implant reports: check-ins and command output (ACK: <name> pastes).
+    # New ones are fetched from Stikked and cached into the local config.
+    print("\n--- Implant reports (check-ins / command output) ---")
+    acks = listener.get("acks", [])
+    cached_pids = {a.get("pid") for a in acks}
 
     try:
-        reply_ids = getReplyIDs(listener["name"])
-        if reply_ids:
-            for reply_pid in reply_ids:
-                try:
-                    reply_paste = getPostByID(reply_pid)
-                    print(f"\n[Reply - {reply_pid}]")
-                    print(reply_paste.get("raw", ""))
-                except Exception as e:
-                    print(f"Could not load reply {reply_pid}: {e}")
-        else:
-            print("\n(No replies found)")
+        ack_ids = getAckIDs(listener["name"])
     except Exception as e:
-        print(f"Could not fetch replies: {e}")
+        print(f"Could not fetch recent pastes from Stikked: {e}")
+        ack_ids = []
+
+    for pid in ack_ids:
+        if pid in cached_pids:
+            continue
+        try:
+            ack_paste = getPostByID(pid)
+            raw = ack_paste.get("raw", "")
+            print(f"\n[Report - {pid}] (new)")
+            print(raw)
+            addAckToListener(selection, pid, raw)
+        except Exception as e:
+            print(f"Could not load report {pid}: {e}")
+
+    for a in acks:
+        print(f"\n[Report - {a.get('pid')}] (cached {a.get('fetched', '?')})")
+        print(a.get("raw", ""))
+
+    if not ack_ids and not acks:
+        print("(No implant reports yet)")
 
     waitToContinue()
     clearScreen()
 
 def sendCommands():
     listenersList = getListeners()
-    displayList(listenersList)
+    displayList(listenerDisplayList(listenersList))
     selection = input("Select Listener by ID to send commands\n ID: ").strip()
     if not selection:
         print("No ID entered.")
@@ -165,7 +198,10 @@ def sendCommands():
     try:
         response = replyPost(commands, title, reply_to_pid=selection, expire=expire)
         if response.status_code == 200:
+            reply_pid = response.text.strip()[-8:]
+            addReplyToListener(selection, reply_pid, commands)
             print("Commands posted: " + response.text.strip())
+            print("Recorded in ledger: " + reply_pid)
         else:
             print("Error: Unexpected response " + str(response.status_code))
     except Exception as e:
