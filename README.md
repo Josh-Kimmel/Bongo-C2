@@ -139,6 +139,6 @@ To issue tasks, use option **6** (*Send commands*). Pick the same listener by ID
 
 Main entry point is **`bongo.py`**; implementation lives under **`src/`**. Example client logic is under **`extras/Templates/`**; generated implants land in **`extras/Payloads/`**.
 
-Gitignored (app-generated, not in the repo): `serverConfig.json` and `extras/Payloads/*`. The `.env` one-liner (`serverConfigFile`) ships with the repo.
+Gitignored (not in the repo): `.env`, `serverConfig.json`, and `extras/Payloads/*`. Both config files are created by the operator/app on first run.
 
 ***
