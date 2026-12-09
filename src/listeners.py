@@ -1,5 +1,13 @@
+import datetime
+
 from src.serverSettings import *
 from src.stikkedApi import *
+
+DISPLAY_KEYS = ("name", "url", "id", "comment")
+
+def listenerDisplayList(listenersList):
+    """Project listeners down to the display fields (keeps ledger/ack data out of menus)."""
+    return [{k: l.get(k, "") for k in DISPLAY_KEYS} for l in listenersList]
 
 def getListenerById(targetId):
     listenerList = getListeners()
@@ -9,13 +17,35 @@ def getListenerById(targetId):
     return None
 
 
-def addReplyToListener(listener_id, reply_pid):
+def addReplyToListener(listener_id, reply_pid, command_text=""):
+    """Record an issued command paste in the local ledger for a listener."""
     config = readConfig()
     for listener in config["listeners"]:
         if listener["id"] == listener_id:
             if "replies" not in listener:
                 listener["replies"] = []
-            listener["replies"].append(reply_pid)
+            listener["replies"].append({
+                "pid": reply_pid,
+                "command": command_text,
+                "sent": datetime.datetime.now().isoformat(timespec="seconds"),
+            })
+            writeConfig(config)
+            return
+
+def addAckToListener(listener_id, ack_pid, raw_text):
+    """Cache an implant check-in/output paste under its listener (skips duplicates)."""
+    config = readConfig()
+    for listener in config["listeners"]:
+        if listener["id"] == listener_id:
+            if "acks" not in listener:
+                listener["acks"] = []
+            if any(a.get("pid") == ack_pid for a in listener["acks"]):
+                return
+            listener["acks"].append({
+                "pid": ack_pid,
+                "raw": raw_text,
+                "fetched": datetime.datetime.now().isoformat(timespec="seconds"),
+            })
             writeConfig(config)
             return
 
